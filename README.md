@@ -1,1 +1,0 @@
-# Kuzeni-kurtar
