@@ -1,0 +1,2071 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>3D TPS VRM Oyunu</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#87ceeb;touch-action:none;font-family:Arial,sans-serif}
+canvas{display:block;width:100%;height:100%}
+#info{position:fixed;top:14px;left:14px;z-index:20;color:#fff;font-weight:700;text-shadow:0 2px 5px #000;pointer-events:none}
+#joystick{position:fixed;left:24px;bottom:24px;width:136px;height:136px;border-radius:50%;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.4);z-index:20;touch-action:none}
+#stick{position:absolute;width:62px;height:62px;left:35px;top:35px;border-radius:50%;background:rgba(255,255,255,.62);border:2px solid rgba(255,255,255,.9);pointer-events:none}
+#attackButton{position:fixed;right:24px;bottom:34px;width:86px;height:86px;border:2px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(255,255,255,.22);color:#fff;font-weight:700;z-index:20;touch-action:none}
+#cameraHint{position:fixed;right:16px;top:14px;color:#fff;text-shadow:0 2px 5px #000;font-size:12px;z-index:20;pointer-events:none}
+</style>
+</head>
+<body>
+
+<div id="info">3D TPS • VRM</div>
+
+<div id="playerStats" style="position:fixed;left:18px;bottom:172px;z-index:20;color:#fff;font-weight:700;text-shadow:0 2px 5px #000;pointer-events:none;background:rgba(0,0,0,.35);padding:8px 12px;border-radius:10px">
+❤️ Can: 50/50<br>💰 Para: 0
+</div>
+
+<button id="shopButton" style="position:fixed;right:18px;top:58px;z-index:25;padding:12px 18px;border:2px solid rgba(255,255,255,.75);border-radius:14px;background:rgba(0,0,0,.45);color:#fff;font-weight:700;font-size:15px">MAĞAZA</button>
+
+<div id="shopPanel" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;width:min(330px,88vw);padding:20px;border-radius:18px;background:rgba(20,20,25,.95);color:#fff;text-align:center;box-shadow:0 8px 30px #0008">
+<h2 style="margin:0 0 12px">MAĞAZA</h2>
+<div id="shopMoney" style="margin-bottom:15px">Para: 0</div>
+<button id="healButton" style="width:100%;padding:12px;margin:5px 0;border:0;border-radius:10px;font-weight:700">+20 CAN — 10 PARA</button>
+<button id="woodButton" style="width:100%;padding:12px;margin:5px 0;border:0;border-radius:10px;font-weight:700">🪵 Tahta Kılıç — 6 PARA (+5 HASAR)</button>
+<button id="slipperButton" style="width:100%;padding:12px;margin:5px 0;border:0;border-radius:10px;font-weight:700">🩴 Anne Terliği — 20 PARA (+20 HASAR)</button>
+<button id="fireButton" style="width:100%;padding:12px;margin:5px 0;border:0;border-radius:10px;font-weight:700">🔥 Alevli Kılıç — 10 PARA (+10 HASAR)</button>
+<button id="closeShop" style="width:100%;padding:12px;margin:5px 0;border:0;border-radius:10px;font-weight:700">KAPAT</button>
+</div>
+
+<div id="cameraHint">Sağ tarafta sürükle = kamera</div>
+
+<div id="bossStats" style="display:none;position:fixed;top:250px;right:18px;z-index:20;color:#fff;font-weight:700;text-shadow:0 2px 5px #000;pointer-events:none;text-align:right;background:rgba(90,0,0,.55);padding:8px 12px;border-radius:10px">
+👹 BOSS: 1000/1000
+</div>
+
+<div id="stats" style="position:fixed;top:115px;right:18px;z-index:20;color:#fff;font-weight:700;text-shadow:0 2px 5px #000;pointer-events:none;line-height:1.5;text-align:right;background:rgba(0,0,0,.35);padding:8px 12px;border-radius:10px">
+🧟 Zombiler: 0<br>🔮 Spawner 1: 0/50<br>🔮 Spawner 2: 0/50
+</div>
+
+<div id="joystick"><div id="stick"></div></div>
+<button id="attackButton">VUR</button>
+
+<div id="endingOverlay" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.55);align-items:flex-end;justify-content:center;pointer-events:auto">
+  <div style="margin-bottom:12vh;max-width:88vw;padding:18px 24px;border-radius:18px;background:rgba(15,15,20,.92);color:#fff;text-align:center;box-shadow:0 8px 30px #0008;font-size:20px;font-weight:700;text-shadow:0 2px 4px #000">
+    <div style="font-size:14px;opacity:.8;margin-bottom:7px">KUZENİN</div>
+    <div>“seni çook özledim.”</div>
+    <div style="margin-top:14px;font-size:22px">OYUNU BİTİRDİN!</div>
+    <button id="replayButton" style="margin-top:16px;padding:12px 24px;border:0;border-radius:12px;font-size:18px;font-weight:700;cursor:pointer">TEKRAR OYNA</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+    "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.1/lib/three-vrm.module.js"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+
+/* =========================
+   SAHNE
+========================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 45, 190);
+
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, 0.1, 1000);
+camera.position.set(0, 3.2, 6.5);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x557755, 2.1));
+
+const sun = new THREE.DirectionalLight(0xffffff, 3);
+sun.position.set(30,50,20);
+sun.castShadow = true;
+scene.add(sun);
+
+/* =========================
+   DÜNYA
+========================= */
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(300,300),
+  new THREE.MeshStandardMaterial({color:0x3f8f3f})
+);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(18,300),
+  new THREE.MeshStandardMaterial({color:0x333333})
+);
+road.rotation.x = -Math.PI/2;
+road.position.y = 0.01;
+scene.add(road);
+
+function createTree(x,z){
+  const g = new THREE.Group();
+
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(.25,.35,2.5,8),
+    new THREE.MeshStandardMaterial({color:0x704214})
+  );
+  trunk.position.y=1.25;
+  trunk.castShadow=true;
+  g.add(trunk);
+
+  const leaves = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5,12,12),
+    new THREE.MeshStandardMaterial({color:0x176b25})
+  );
+  leaves.position.y=3;
+  leaves.castShadow=true;
+  g.add(leaves);
+
+  g.position.set(x,0,z);
+  scene.add(g);
+}
+
+for(let i=0;i<80;i++){
+  const x=(Math.random()-.5)*130;
+  const z=(Math.random()-.5)*250;
+  if(Math.abs(x)>12) createTree(x,z);
+}
+
+/* =========================
+   OYUNCU / VRM
+========================= */
+const player = new THREE.Group();
+scene.add(player);
+
+let vrm = null;
+let humanoid = null;
+let bones = {};
+let modelReady = false;
+
+/* VRM verisi */
+const VRM_DATA = "BURAYA_VRM_VERİNİ_EKLEMELİSİN";
+
+/* Kemik yardımcı fonksiyonu */
+function bone(name){
+  if(!humanoid) return null;
+  try{
+    return humanoid.getNormalizedBoneNode(name);
+  }catch(e){
+    return null;
+  }
+}
+
+function setupBones(){
+  if(!vrm || !vrm.humanoid) return;
+  humanoid = vrm.humanoid;
+
+  bones.leftUpperArm = bone("leftUpperArm");
+  bones.rightUpperArm = bone("rightUpperArm");
+  bones.leftLowerArm = bone("leftLowerArm");
+  bones.rightLowerArm = bone("rightLowerArm");
+  bones.rightHand = bone("rightHand");
+  bones.leftUpperLeg = bone("leftUpperLeg");
+  bones.rightUpperLeg = bone("rightUpperLeg");
+  bones.leftLowerLeg = bone("leftLowerLeg");
+  bones.rightLowerLeg = bone("rightLowerLeg");
+  bones.spine = bone("spine");
+}
+
+function loadVRM(){
+  const loader = new GLTFLoader();
+  loader.register(parser => new VRMLoaderPlugin(parser));
+
+  loader.load(
+    VRM_DATA,
+    gltf => {
+      vrm = gltf.userData.vrm;
+      if(!vrm){
+        document.getElementById("info").textContent = "VRM okunamadı";
+        return;
+      }
+
+      VRMUtils.removeUnnecessaryVertices(gltf.scene);
+      VRMUtils.removeUnnecessaryJoints(gltf.scene);
+
+      gltf.scene.traverse(o=>{
+        if(o.isMesh){
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+
+      setupBones();
+
+      const model = vrm.scene;
+      model.rotation.y = Math.PI;
+      player.add(model);
+
+      const box = new THREE.Box3().setFromObject(model);
+      const height = Math.max(0.001, box.max.y-box.min.y);
+      const targetHeight = 1.85;
+      const s = targetHeight/height;
+      model.scale.setScalar(s);
+
+      const box2 = new THREE.Box3().setFromObject(model);
+      model.position.y -= box2.min.y;
+
+      modelReady = true;
+      document.getElementById("info").textContent = "3D TPS • KARAKTER HAZIR";
+
+      if(typeof attachWeaponsToHand === "function") attachWeaponsToHand();
+    },
+    undefined,
+    err => {
+      console.error(err);
+      document.getElementById("info").textContent = "VRM yüklenemedi";
+    }
+  );
+}
+loadVRM();
+
+/* =========================
+   SİLAH + BOSS SİSTEMİ
+========================= */
+const weapons = {
+  tokat:{name:"Tokat", damage:0},
+  wood:{name:"Tahta Kılıç", damage:5},
+  slipper:{name:"Anne Terliği", damage:20},
+  fire:{name:"Alevli Kılıç", damage:10}
+};
+
+let currentWeapon = "tokat";
+
+const WEAPON_SAVE_KEY = "tps_vrm_owned_weapons_v1";
+const CURRENT_WEAPON_SAVE_KEY = "tps_vrm_current_weapon_v1";
+
+let ownedWeapons = {
+  tokat:true,
+  wood:false,
+  slipper:false,
+  fire:false
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(WEAPON_SAVE_KEY) || "null");
+  if(saved && typeof saved === "object")
+    ownedWeapons = {...ownedWeapons, ...saved, tokat:true};
+
+  const savedCurrent = localStorage.getItem(CURRENT_WEAPON_SAVE_KEY);
+
+  if(savedCurrent &&
+     weapons[savedCurrent] &&
+     ownedWeapons[savedCurrent])
+    currentWeapon = savedCurrent;
+
+} catch(e) {}
+
+function saveWeaponProgress(){
+  try {
+    localStorage.setItem(
+      WEAPON_SAVE_KEY,
+      JSON.stringify(ownedWeapons)
+    );
+
+    localStorage.setItem(
+      CURRENT_WEAPON_SAVE_KEY,
+      currentWeapon
+    );
+  } catch(e) {}
+}
+
+let boss = null;
+let bossDefeated = false;
+
+const bossStats = document.getElementById("bossStats");
+
+function createBoss(){
+  if(boss || bossDefeated) return;
+
+  const g = new THREE.Group();
+
+  const bodyMat = new THREE.MeshStandardMaterial({
+    color:0x6b1b1b,
+    roughness:.8
+  });
+
+  const skinMat = new THREE.MeshStandardMaterial({
+    color:0x8fbc62,
+    roughness:.9
+  });
+
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color:0xffff00,
+    emissive:0x664400
+  });
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(1.7,2.2,1.05),
+    bodyMat
+  );
+  body.position.y=1.5;
+  body.castShadow=true;
+  g.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(.82,20,16),
+    skinMat
+  );
+  head.position.y=3.15;
+  head.castShadow=true;
+  g.add(head);
+
+  for(const sx of [-.27,.27]){
+    const eye=new THREE.Mesh(
+      new THREE.SphereGeometry(.12,12,12),
+      eyeMat
+    );
+    eye.position.set(sx,3.25,-.75);
+    g.add(eye);
+  }
+
+  const arm1 = new THREE.Mesh(
+    new THREE.BoxGeometry(.45,1.5,.48),
+    bodyMat
+  );
+  arm1.position.set(-1.15,1.55,0);
+  arm1.rotation.z=-.25;
+  g.add(arm1);
+
+  const arm2=arm1.clone();
+  arm2.position.x=1.15;
+  arm2.rotation.z=.25;
+  g.add(arm2);
+
+  const leg1=new THREE.Mesh(
+    new THREE.BoxGeometry(.55,1.15,.58),
+    bodyMat
+  );
+  leg1.position.set(-.48,.45,0);
+  g.add(leg1);
+
+  const leg2=leg1.clone();
+  leg2.position.x=.48;
+  g.add(leg2);
+
+  g.position.set(0,0,-18);
+  scene.add(g);
+
+  boss={
+    group:g,
+    health:1000,
+    maxHealth:1000,
+    speed:.03,
+    alive:true
+  };
+
+  bossStats.style.display="block";
+  updateBossStats();
+}
+
+function updateBossStats(){
+  if(!boss){
+    bossStats.style.display="none";
+    return;
+  }
+
+  bossStats.textContent =
+    `👹 BOSS: ${Math.max(0,boss.health)}/1000`;
+}
+
+let bossDamageTimer = 0;
+const BOSS_DAMAGE = 5;
+const BOSS_ATTACK_COOLDOWN = 1.0;
+
+function updateBoss(dt=0){
+  if(!boss || !boss.alive) return;
+
+  bossDamageTimer += dt;
+
+  const dx=player.position.x-boss.group.position.x;
+  const dz=player.position.z-boss.group.position.z;
+  const d=Math.hypot(dx,dz);
+
+  if(d>2.4){
+    boss.group.position.x += dx/d*boss.speed;
+    boss.group.position.z += dz/d*boss.speed;
+    boss.group.rotation.y=Math.atan2(dx,dz);
+  }
+
+  if(d <= 2.4 &&
+     bossDamageTimer >= BOSS_ATTACK_COOLDOWN){
+
+    playerHealth=Math.max(
+      0,
+      playerHealth-BOSS_DAMAGE
+    );
+
+    bossDamageTimer=0;
+    updatePlayerStats();
+
+    if(playerHealth<=0){
+      money=0;
+      playerHealth=maxHealth;
+      player.position.set(0,0,0);
+      bossDamageTimer=0;
+      updatePlayerStats();
+    }
+  }
+}
+
+let endingShown = false;
+let cousinGroup = null;
+
+function createCousinEnding(){
+  if(endingShown) return;
+
+  endingShown = true;
+
+  cousinGroup = new THREE.Group();
+
+  const shirt = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.48,0.85,6,12),
+    new THREE.MeshStandardMaterial({color:0x3f7cff})
+  );
+  shirt.position.y=1.0;
+  shirt.castShadow=true;
+  cousinGroup.add(shirt);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(0.42,20,16),
+    new THREE.MeshStandardMaterial({color:0xffc28f})
+  );
+  head.position.y=1.85;
+  head.castShadow=true;
+  cousinGroup.add(head);
+
+  const hair = new THREE.Mesh(
+    new THREE.SphereGeometry(
+      0.43,20,12,0,Math.PI*2,0,Math.PI*0.52
+    ),
+    new THREE.MeshStandardMaterial({color:0x3a2418})
+  );
+  hair.position.y=1.98;
+  hair.castShadow=true;
+  cousinGroup.add(hair);
+
+  for(const x of [-0.22,0.22]){
+    const leg = new THREE.Mesh(
+      new THREE.CylinderGeometry(.13,.15,.72,10),
+      new THREE.MeshStandardMaterial({color:0x26324a})
+    );
+
+    leg.position.set(x,0.25,0);
+    leg.castShadow=true;
+    cousinGroup.add(leg);
+  }
+
+  for(const x of [-0.62,0.62]){
+    const arm = new THREE.Mesh(
+      new THREE.CylinderGeometry(.11,.12,.72,10),
+      new THREE.MeshStandardMaterial({color:0xffc28f})
+    );
+
+    arm.position.set(x,1.0,0);
+    arm.rotation.z=x<0?0.12:-0.12;
+    arm.castShadow=true;
+    cousinGroup.add(arm);
+  }
+
+  cousinGroup.position.set(
+    player.position.x,
+    0,
+    player.position.z-3.2
+  );
+
+  cousinGroup.lookAt(
+    player.position.x,
+    1.1,
+    player.position.z
+  );
+
+  scene.add(cousinGroup);
+
+  const endingOverlay=document.getElementById(
+    'endingOverlay'
+  );
+
+  endingOverlay.style.display='flex';
+
+  const replayButton=document.getElementById(
+    'replayButton'
+  );
+
+  if(replayButton && !replayButton.dataset.bound){
+    replayButton.dataset.bound='1';
+
+    replayButton.addEventListener('click',()=>{
+      try{
+        localStorage.clear();
+      }catch(e){}
+
+      location.reload();
+    });
+  }
+}
+
+function hitBoss(){
+  if(!boss || !boss.alive) return;
+
+  const d=distanceXZ(
+    player.position,
+    boss.group.position
+  );
+
+  if(d>3.2) return;
+
+  boss.health=Math.max(
+    0,
+    boss.health-
+    (weapons[currentWeapon].damage || 1)
+  );
+
+  updateBossStats();
+
+  if(boss.health<=0){
+    boss.alive=false;
+    bossDefeated=true;
+
+    scene.remove(boss.group);
+    boss=null;
+
+    bossStats.style.display="none";
+
+    setTimeout(createCousinEnding,700);
+  }
+}
+
+/* =========================
+   CAN + PARA + MAĞAZA
+========================= */
+
+let playerHealth = 75;
+const maxHealth = 95;
+let money = 0;
+let gamePaused = false;
+
+const playerStats = document.getElementById("playerStats");
+const shopButton = document.getElementById("shopButton");
+const shopPanel = document.getElementById("shopPanel");
+const shopMoney = document.getElementById("shopMoney");
+
+const healButton = document.getElementById("healButton");
+const woodButton = document.getElementById("woodButton");
+const slipperButton = document.getElementById("slipperButton");
+const fireButton = document.getElementById("fireButton");
+const closeShop = document.getElementById("closeShop");
+
+function updateShopButtons(){
+
+  const buttons = [
+    [woodButton,"wood","🪵 Tahta Kılıç",6],
+    [slipperButton,"slipper","🩴 Anne Terliği",20],
+    [fireButton,"fire","🔥 Alevli Kılıç",10]
+  ];
+
+  for(const [btn,key,name,price] of buttons){
+
+    if(ownedWeapons[key]){
+
+      btn.textContent =
+        currentWeapon===key
+        ? `${name} — KUŞANILDI`
+        : `${name} — KULLAN`;
+
+    }else{
+
+      btn.textContent =
+        `${name} — ${price} PARA (+${weapons[key].damage} HASAR)`;
+
+    }
+  }
+}
+
+function updatePlayerStats(){
+
+  playerStats.innerHTML =
+    `❤️ Can: ${playerHealth}/${maxHealth}<br>`+
+    `💰 Para: ${money}<br>`+
+    `⚔️ Silah: ${weapons[currentWeapon].name}`;
+
+  shopMoney.textContent = `Para: ${money}`;
+
+  healButton.disabled =
+    money < 10 ||
+    playerHealth >= maxHealth;
+
+  updateShopButtons();
+}
+
+shopButton.addEventListener("pointerdown",()=>{
+
+  gamePaused = true;
+
+  shopPanel.style.display="block";
+
+  updatePlayerStats();
+});
+
+woodButton.addEventListener("pointerdown",()=>{
+
+  if(ownedWeapons.wood){
+
+    currentWeapon="wood";
+
+    saveWeaponProgress();
+
+    updateHeldWeapon();
+    updatePlayerStats();
+
+  }else if(money>=6){
+
+    money-=6;
+    ownedWeapons.wood=true;
+    currentWeapon="wood";
+
+    saveWeaponProgress();
+
+    updateHeldWeapon();
+    updatePlayerStats();
+  }
+});
+
+slipperButton.addEventListener("pointerdown",()=>{
+
+  if(ownedWeapons.slipper){
+
+    currentWeapon="slipper";
+
+    saveWeaponProgress();
+
+    updateHeldWeapon();
+    updatePlayerStats();
+
+  }else if(money>=20){
+
+    money-=20;
+    ownedWeapons.slipper=true;
+    currentWeapon="slipper";
+
+    saveWeaponProgress();
+
+    updateHeldWeapon();
+    updatePlayerStats();
+  }
+});
+
+fireButton.addEventListener("pointerdown",()=>{
+
+  if(ownedWeapons.fire){
+
+    currentWeapon="fire";
+
+    saveWeaponProgress();
+
+    updateHeldWeapon();
+    updatePlayerStats();
+
+  }else if(money>=10){
+
+    money-=10;
+    ownedWeapons.fire=true;
+    currentWeapon="fire";
+
+    saveWeaponProgress();
+
+    updateHeldWeapon();
+    updatePlayerStats();
+  }
+});
+
+closeShop.addEventListener("pointerdown",()=>{
+
+  shopPanel.style.display="none";
+
+  gamePaused=false;
+});
+
+healButton.addEventListener("pointerdown",()=>{
+
+  if(money>=10 && playerHealth<maxHealth){
+
+    money-=10;
+
+    playerHealth=Math.min(
+      maxHealth,
+      playerHealth+20
+    );
+
+    updatePlayerStats();
+  }
+});
+
+saveWeaponProgress();
+updatePlayerStats();
+
+/* =========================
+   ZOMBİ SALDIRISI
+========================= */
+
+let zombieDamageTimer=0;
+
+function updatePlayerHealth(dt){
+
+  zombieDamageTimer += dt;
+
+  if(zombieDamageTimer < 1.2) return;
+
+  for(const z of zombies){
+
+    if(!z.alive) continue;
+
+    if(
+      distanceXZ(
+        player.position,
+        z.group.position
+      )<1.35
+    ){
+
+      playerHealth=Math.max(
+        0,
+        playerHealth-1
+      );
+
+      zombieDamageTimer=0;
+
+      if(playerHealth<=0){
+
+        money=0;
+
+        playerHealth=maxHealth;
+
+        player.position.set(0,0,0);
+
+        updatePlayerStats();
+      }
+
+      break;
+    }
+  }
+
+  updatePlayerStats();
+}
+
+/* =========================
+   ZOMBİ + SPAWNER
+========================= */
+
+const zombies = [];
+const spawners = [];
+
+const zombieSpeed = 0.018;
+
+let spawnTimer = 0;
+let attackCooldown = 0;
+
+function createZombie(position){
+
+  const z = new THREE.Group();
+
+  const skin =
+    new THREE.MeshStandardMaterial({
+      color:0x6fa34f,
+      roughness:.9
+    });
+
+  const shirt =
+    new THREE.MeshStandardMaterial({
+      color:0x34495e,
+      roughness:.9
+    });
+
+  const pants =
+    new THREE.MeshStandardMaterial({
+      color:0x273746,
+      roughness:.9
+    });
+
+  const eye =
+    new THREE.MeshStandardMaterial({
+      color:0xff2222,
+      emissive:0x550000
+    });
+
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(.7,1.0,.42),
+    shirt
+  );
+
+  body.position.y=1.25;
+  body.castShadow=true;
+  z.add(body);
+
+  const head = new THREE.Mesh(
+    new THREE.SphereGeometry(.38,16,12),
+    skin
+  );
+
+  head.position.y=2.02;
+  head.castShadow=true;
+  z.add(head);
+
+  for(const sx of [-.13,.13]){
+
+    const e=new THREE.Mesh(
+      new THREE.SphereGeometry(.055,10,10),
+      eye
+    );
+
+    e.position.set(sx,2.08,-.34);
+
+    z.add(e);
+  }
+
+  const leg1=new THREE.Mesh(
+    new THREE.BoxGeometry(.22,.7,.24),
+    pants
+  );
+
+  leg1.position.set(-.17,.4,0);
+  leg1.castShadow=true;
+  z.add(leg1);
+
+  const leg2=leg1.clone();
+
+  leg2.position.x=.17;
+  z.add(leg2);
+
+  const arm1=new THREE.Mesh(
+    new THREE.BoxGeometry(.2,.75,.22),
+    skin
+  );
+
+  arm1.position.set(-.5,1.35,0);
+  arm1.rotation.z=-.25;
+  arm1.castShadow=true;
+  z.add(arm1);
+
+  const arm2=arm1.clone();
+
+  arm2.position.x=.5;
+  arm2.rotation.z=.25;
+
+  z.add(arm2);
+
+  z.position.copy(position);
+
+  scene.add(z);
+
+  const zombie={
+    group:z,
+    hits:0,
+    health:2,
+    maxHealth:2,
+    alive:true,
+    speed:zombieSpeed,
+    spawnTime:performance.now()/1000
+  };
+
+  zombies.push(zombie);
+
+  return zombie;
+}
+
+function createSpawner(x,z,index){
+
+  const g=new THREE.Group();
+
+  const base=new THREE.Mesh(
+    new THREE.CylinderGeometry(.75,.85,.45,12),
+    new THREE.MeshStandardMaterial({
+      color:0x3b3b3b,
+      metalness:.35,
+      roughness:.7
+    })
+  );
+
+  base.position.y=.23;
+  base.castShadow=true;
+  g.add(base);
+
+  const core=new THREE.Mesh(
+    new THREE.SphereGeometry(.48,16,12),
+    new THREE.MeshStandardMaterial({
+      color:0x8b20d9,
+      emissive:0x3c0870,
+      emissiveIntensity:1.4
+    })
+  );
+
+  core.position.y=.85;
+  core.castShadow=true;
+  g.add(core);
+
+  const ring=new THREE.Mesh(
+    new THREE.TorusGeometry(.72,.08,8,24),
+    new THREE.MeshStandardMaterial({
+      color:0xd0a32b,
+      metalness:.6,
+      roughness:.3
+    })
+  );
+
+  ring.rotation.x=Math.PI/2;
+  ring.position.y=.5;
+
+  g.add(ring);
+
+  g.position.set(x,0,z);
+
+  scene.add(g);
+
+  const spawner={
+    group:g,
+    hits:0,
+    maxHits:50,
+    index,
+    alive:true
+  };
+
+  spawners.push(spawner);
+
+  return spawner;
+}
+
+createSpawner(-8,-10,1);
+createSpawner(8,-10,2);
+
+function spawnZombieFromSpawner(spawner){
+
+  if(!spawner.alive) return;
+
+  const angle=Math.random()*Math.PI*2;
+  const radius=2.5+Math.random()*2.5;
+
+  createZombie(
+    new THREE.Vector3(
+      spawner.group.position.x+
+      Math.cos(angle)*radius,
+      0,
+      spawner.group.position.z+
+      Math.sin(angle)*radius
+    )
+  );
+}
+
+for(const s of spawners)
+  spawnZombieFromSpawner(s);
+
+function distanceXZ(a,b){
+
+  return Math.hypot(
+    a.x-b.x,
+    a.z-b.z
+  );
+}
+
+function hitNearestZombie(){
+
+  let target=null;
+  let best=2.8;
+
+  for(const z of zombies){
+
+    if(!z.alive) continue;
+
+    const d=distanceXZ(
+      player.position,
+      z.group.position
+    );
+
+    if(d<best){
+
+      best=d;
+      target=z;
+    }
+  }
+
+  if(!target) return;
+
+  target.hits++;
+
+  const weaponDamage =
+    Math.max(
+      1,
+      weapons[currentWeapon].damage || 1
+    );
+
+  target.health=Math.max(
+    0,
+    target.health-weaponDamage
+  );
+
+  const dx =
+    target.group.position.x-
+    player.position.x;
+
+  const dz =
+    target.group.position.z-
+    player.position.z;
+
+  const len=Math.hypot(dx,dz)||1;
+
+  target.group.position.x +=
+    dx/len*.35;
+
+  target.group.position.z +=
+    dz/len*.35;
+
+  if(target.health<=0){
+
+    target.alive=false;
+
+    money+=2;
+
+    updatePlayerStats();
+
+    target.group.rotation.z=Math.PI/2;
+
+    target.group.position.y=.35;
+
+    setTimeout(()=>{
+      scene.remove(target.group);
+    },350);
+  }
+}
+
+function hitSpawnerIfClose(){
+
+  let target=null;
+  let best=2.8;
+
+  for(const s of spawners){
+
+    if(!s.alive) continue;
+
+    const d=distanceXZ(
+      player.position,
+      s.group.position
+    );
+
+    if(d<best){
+
+      best=d;
+      target=s;
+    }
+  }
+
+  if(!target) return;
+
+  const weaponDamage =
+    Math.max(
+      1,
+      weapons[currentWeapon].damage || 1
+    );
+
+  target.hits+=weaponDamage;
+
+  if(target.hits>=50){
+
+    target.alive=false;
+
+    target.group.visible=false;
+
+    if(spawners.every(s=>!s.alive)){
+      createBoss();
+    }
+
+    const boom=new THREE.Mesh(
+      new THREE.SphereGeometry(.5,16,12),
+      new THREE.MeshBasicMaterial({
+        color:0xff8c00,
+        transparent:true,
+        opacity:.85
+      })
+    );
+
+    boom.position.copy(
+      target.group.position
+    );
+
+    boom.position.y=1;
+
+    scene.add(boom);
+
+    let scale=1;
+
+    const timer=setInterval(()=>{
+
+      scale+=.18;
+
+      boom.scale.setScalar(scale);
+
+      boom.material.opacity-=.08;
+
+      if(boom.material.opacity<=0){
+
+        clearInterval(timer);
+
+        scene.remove(boom);
+      }
+
+    },30);
+  }
+}
+
+function updateZombies(){
+
+  for(const z of zombies){
+
+    if(!z.alive) continue;
+
+    const dx=
+      player.position.x-
+      z.group.position.x;
+
+    const dz=
+      player.position.z-
+      z.group.position.z;
+
+    const d=Math.hypot(dx,dz);
+
+    if(d>1.35){
+
+      z.group.position.x +=
+        dx/d*z.speed;
+
+      z.group.position.z +=
+        dz/d*z.speed;
+
+      z.group.rotation.y=
+        Math.atan2(dx,dz);
+    }
+  }
+
+  for(let i=zombies.length-1;i>=0;i--){
+
+    if(
+      !zombies[i].alive &&
+      zombies[i].group.parent===null
+    ){
+
+      zombies.splice(i,1);
+    }
+  }
+}
+
+function updateSpawnerSpawn(dt){
+
+  spawnTimer+=dt;
+
+  if(spawnTimer>=5){
+
+    spawnTimer=0;
+
+    for(const s of spawners){
+
+      if(s.alive)
+        spawnZombieFromSpawner(s);
+    }
+  }
+}
+
+function updateStats(){
+
+  const stats=
+    document.getElementById("stats");
+
+  const aliveZ=
+    zombies.filter(z=>z.alive).length;
+
+  const s1=spawners[0];
+  const s2=spawners[1];
+
+  stats.innerHTML=
+    `Zombiler: ${aliveZ}<br>`+
+    `Spawner 1: ${Math.min(s1.hits,50)}/50${s1.alive?"":" 💥"}<br>`+
+    `Spawner 2: ${Math.min(s2.hits,50)}/50${s2.alive?"":" 💥"}`;
+}
+
+/* =========================
+   JOYSTICK
+========================= */
+
+const joystick =
+  document.getElementById("joystick");
+
+const stick =
+  document.getElementById("stick");
+
+let joystickX=0;
+let joystickY=0;
+let joyActive=false;
+let joyId=null;
+
+const joyRadius=49;
+
+function updateJoystick(x,y){
+
+  const r=
+    joystick.getBoundingClientRect();
+
+  const cx=r.left+r.width/2;
+  const cy=r.top+r.height/2;
+
+  let dx=x-cx;
+  let dy=y-cy;
+
+  const d=Math.hypot(dx,dy);
+
+  if(d>joyRadius){
+
+    dx=dx/d*joyRadius;
+    dy=dy/d*joyRadius;
+  }
+
+  joystickX=dx/joyRadius;
+  joystickY=dy/joyRadius;
+
+  stick.style.transform=
+    `translate(${dx}px,${dy}px)`;
+}
+
+function resetJoystick(){
+
+  joystickX=0;
+  joystickY=0;
+  joyActive=false;
+  joyId=null;
+
+  stick.style.transform=
+    "translate(0,0)";
+}
+
+joystick.addEventListener("pointerdown",e=>{
+
+  joyActive=true;
+  joyId=e.pointerId;
+
+  joystick.setPointerCapture(
+    e.pointerId
+  );
+
+  updateJoystick(
+    e.clientX,
+    e.clientY
+  );
+});
+
+joystick.addEventListener("pointermove",e=>{
+
+  if(
+    joyActive &&
+    e.pointerId===joyId
+  ){
+
+    updateJoystick(
+      e.clientX,
+      e.clientY
+    );
+  }
+});
+
+joystick.addEventListener(
+  "pointerup",
+  resetJoystick
+);
+
+joystick.addEventListener(
+  "pointercancel",
+  resetJoystick
+);
+
+/* =========================
+   SİLAH SİSTEMİ
+========================= */
+
+let attacking=false;
+let attackTime=0;
+
+const attackButton =
+  document.getElementById("attackButton");
+
+const weaponHolder =
+  new THREE.Group();
+
+weaponHolder.visible=false;
+
+let weaponAttached=false;
+
+const heldWeapons={};
+
+function makeWoodSword(){
+
+  const g=new THREE.Group();
+
+  const wood=
+    new THREE.MeshStandardMaterial({
+      color:0x8b5a2b,
+      roughness:.82
+    });
+
+  const dark=
+    new THREE.MeshStandardMaterial({
+      color:0x4a2b14,
+      roughness:.9
+    });
+
+  const handle=new THREE.Mesh(
+    new THREE.CylinderGeometry(
+      .055,.055,.42,10
+    ),
+    dark
+  );
+
+  handle.rotation.z=Math.PI/2;
+  handle.position.x=.18;
+
+  g.add(handle);
+
+  const guard=new THREE.Mesh(
+    new THREE.BoxGeometry(
+      .08,.48,.09
+    ),
+    dark
+  );
+
+  guard.rotation.z=Math.PI/2;
+  guard.position.x=-.03;
+
+  g.add(guard);
+
+  const blade=new THREE.Mesh(
+    new THREE.BoxGeometry(
+      1.35,.13,.10
+    ),
+    wood
+  );
+
+  blade.position.x=-.74;
+
+  g.add(blade);
+
+  const tip=new THREE.Mesh(
+    new THREE.ConeGeometry(
+      .095,.22,4
+    ),
+    wood
+  );
+
+  tip.rotation.z=-Math.PI/2;
+  tip.position.x=-1.525;
+
+  g.add(tip);
+
+  g.rotation.set(
+    0,0,Math.PI/2
+  );
+
+  g.position.set(
+    .02,-.02,-.03
+  );
+
+  return g;
+}
+
+function makeFireSword(){
+
+  const g=makeWoodSword();
+
+  g.name="fireSword";
+
+  const blade=new THREE.Mesh(
+    new THREE.BoxGeometry(
+      1.35,.13,.07
+    ),
+    new THREE.MeshStandardMaterial({
+      color:0xffc13b,
+      emissive:0xff4a00,
+      emissiveIntensity:2.2,
+      metalness:.45,
+      roughness:.25
+    })
+  );
+
+  blade.position.x=-.74;
+
+  g.add(blade);
+
+  const flameMat=
+    new THREE.MeshStandardMaterial({
+      color:0xff6a00,
+      emissive:0xff2200,
+      emissiveIntensity:3,
+      transparent:true,
+      opacity:.9
+    });
+
+  for(let i=0;i<5;i++){
+
+    const f=new THREE.Mesh(
+      new THREE.ConeGeometry(
+        .08,
+        .28+Math.random()*.18,
+        7
+      ),
+      flameMat
+    );
+
+    f.rotation.z=-Math.PI/2;
+
+    f.position.set(
+      -.35-i*.25,
+      .02,
+      i%2?-.045:.045
+    );
+
+    f.userData.phase=
+      Math.random()*Math.PI*2;
+
+    g.add(f);
+  }
+
+  const light=new THREE.PointLight(
+    0xff5a00,
+    1.8,
+    3.5
+  );
+
+  light.position.set(
+    -.75,0,0
+  );
+
+  g.add(light);
+
+  return g;
+}
+
+function makeSlipper(){
+
+  const g=new THREE.Group();
+
+  const soleMat=
+    new THREE.MeshStandardMaterial({
+      color:0x244fd1,
+      roughness:.72
+    });
+
+  const strapMat=
+    new THREE.MeshStandardMaterial({
+      color:0xffd34d,
+      roughness:.6
+    });
+
+  const sole=new THREE.Mesh(
+    new THREE.BoxGeometry(
+      .9,.16,.42
+    ),
+    soleMat
+  );
+
+  sole.position.x=-.18;
+
+  g.add(sole);
+
+  const toe=new THREE.Mesh(
+    new THREE.SphereGeometry(
+      .22,12,8
+    ),
+    soleMat
+  );
+
+  toe.scale.set(
+    1,.55,1
+  );
+
+  toe.position.x=-.55;
+
+  g.add(toe);
+
+  const strap=new THREE.Mesh(
+    new THREE.BoxGeometry(
+      .38,.12,.52
+    ),
+    strapMat
+  );
+
+  strap.rotation.z=.22;
+
+  strap.position.set(
+    -.02,.13,0
+  );
+
+  g.add(strap);
+
+  g.rotation.set(
+    0,0,Math.PI/2
+  );
+
+  g.position.set(
+    .02,-.02,-.03
+  );
+
+  g.scale.setScalar(.9);
+
+  return g;
+}
+
+heldWeapons.wood=makeWoodSword();
+heldWeapons.fire=makeFireSword();
+heldWeapons.slipper=makeSlipper();
+
+for(const key in heldWeapons){
+
+  heldWeapons[key].visible=false;
+
+  weaponHolder.add(
+    heldWeapons[key]
+  );
+}
+
+function attachWeaponsToHand(){
+
+  if(weaponAttached) return;
+
+  const hand=
+    bones.rightHand ||
+    bones.rightLowerArm;
+
+  if(!hand) return;
+
+  hand.add(weaponHolder);
+
+  weaponHolder.position.set(0,0,0);
+  weaponHolder.rotation.set(0,0,0);
+
+  weaponAttached=true;
+
+  updateHeldWeapon();
+}
+
+function updateHeldWeapon(){
+
+  if(!weaponAttached)
+    attachWeaponsToHand();
+
+  for(const key in heldWeapons)
+    heldWeapons[key].visible=false;
+
+  if(
+    currentWeapon==="wood" ||
+    currentWeapon==="fire" ||
+    currentWeapon==="slipper"
+  ){
+
+    heldWeapons[currentWeapon].visible=true;
+    weaponHolder.visible=true;
+
+  }else{
+
+    weaponHolder.visible=false;
+  }
+}
+
+function animateFireSword(t){
+
+  const g=heldWeapons.fire;
+
+  if(!g) return;
+
+  g.traverse(o=>{
+
+    if(
+      o.isMesh &&
+      o.geometry &&
+      o.geometry.type==="ConeGeometry"
+    ){
+
+      const ph=o.userData.phase||0;
+
+      o.scale.y=
+        1+Math.sin(
+          t*12+ph
+        )*.18;
+
+      o.position.y=
+        .02+
+        Math.sin(
+          t*10+ph
+        )*.025;
+    }
+  });
+}
+
+attackButton.addEventListener(
+  "pointerdown",
+  ()=>{
+    attacking=true;
+    attackTime=0;
+
+    if(attackCooldown<=0){
+
+      hitNearestZombie();
+      hitSpawnerIfClose();
+      hitBoss();
+
+      attackCooldown=.32;
+    }
+  }
+);
+
+function updateAttack(dt){
+
+  if(!bones.rightUpperArm)
+    return;
+
+  if(attacking){
+
+    attackTime+=dt;
+
+    const t=
+      Math.min(
+        attackTime/.38,
+        1
+      );
+
+    const swing=
+      Math.sin(t*Math.PI);
+
+    bones.rightUpperArm.rotation.z=
+      THREE.MathUtils.degToRad(-35)
+      -
+      swing*1.25;
+
+    bones.rightUpperArm.rotation.x=
+      THREE.MathUtils.degToRad(70)
+      +
+      swing*.25;
+
+    if(bones.rightLowerArm)
+
+      bones.rightLowerArm.rotation.z=
+        THREE.MathUtils.degToRad(-2)
+        -
+        swing*.95;
+
+    if(t>=1)
+      attacking=false;
+  }
+
+  updateHeldWeapon();
+}
+
+/* =========================
+   KAMERA
+========================= */
+
+let cameraYaw=0;
+let cameraPitch=.16;
+
+let camTouch=false;
+let camId=null;
+
+let lastX=0;
+let lastY=0;
+
+renderer.domElement.addEventListener(
+  "pointerdown",
+  e=>{
+
+    if(e.clientX < innerWidth*.45)
+      return;
+
+    camTouch=true;
+    camId=e.pointerId;
+
+    lastX=e.clientX;
+    lastY=e.clientY;
+
+    renderer.domElement.setPointerCapture(
+      e.pointerId
+    );
+  }
+);
+
+renderer.domElement.addEventListener(
+  "pointermove",
+  e=>{
+
+    if(
+      !camTouch ||
+      e.pointerId!==camId
+    )
+      return;
+
+    const dx=e.clientX-lastX;
+    const dy=e.clientY-lastY;
+
+    lastX=e.clientX;
+    lastY=e.clientY;
+
+    cameraYaw -= dx*.006;
+
+    cameraPitch -= dy*.004;
+
+    cameraPitch=
+      THREE.MathUtils.clamp(
+        cameraPitch,
+        -.15,
+        .65
+      );
+  }
+);
+
+renderer.domElement.addEventListener(
+  "pointerup",
+  ()=>{
+    camTouch=false;
+    camId=null;
+  }
+);
+
+renderer.domElement.addEventListener(
+  "pointercancel",
+  ()=>{
+    camTouch=false;
+    camId=null;
+  }
+);
+
+/* =========================
+   HAREKET
+========================= */
+
+const normalSpeed=.075;
+
+let walkTime=0;
+
+function updateCharacter(dt){
+
+  const x=joystickX;
+  const y=joystickY;
+
+  const len=
+    Math.min(
+      1,
+      Math.hypot(x,y)
+    );
+
+  if(len>.05){
+
+    const speed=
+      normalSpeed*len;
+
+    player.position.x +=
+      x*speed;
+
+    player.position.z +=
+      y*speed;
+
+    player.rotation.y=
+      Math.atan2(x,y);
+
+    walkTime += dt*7;
+
+    const amp=.48;
+
+    const swing=
+      Math.sin(walkTime)*amp;
+
+    if(bones.leftUpperLeg)
+      bones.leftUpperLeg.rotation.x=swing;
+
+    if(bones.rightUpperLeg)
+      bones.rightUpperLeg.rotation.x=-swing;
+
+    if(bones.leftLowerLeg)
+      bones.leftLowerLeg.rotation.x=
+        Math.max(0,-swing)*.55;
+
+    if(bones.rightLowerLeg)
+      bones.rightLowerLeg.rotation.x=
+        Math.max(0,swing)*.55;
+
+    const armDown=
+      THREE.MathUtils.degToRad(70);
+
+    if(bones.leftUpperArm){
+
+      bones.leftUpperArm.rotation.x=
+        -armDown-swing*.22;
+
+      bones.leftUpperArm.rotation.z=
+        THREE.MathUtils.degToRad(8);
+    }
+
+    if(bones.rightUpperArm){
+
+      bones.rightUpperArm.rotation.x=
+        armDown+swing*.22;
+
+      bones.rightUpperArm.rotation.z=
+        THREE.MathUtils.degToRad(-8);
+    }
+
+    if(bones.leftLowerArm){
+
+      bones.leftLowerArm.rotation.x=
+        THREE.MathUtils.degToRad(-8);
+
+      bones.leftLowerArm.rotation.z=
+        THREE.MathUtils.degToRad(4);
+    }
+
+    if(bones.rightLowerArm){
+
+      bones.rightLowerArm.rotation.x=
+        THREE.MathUtils.degToRad(-8);
+
+      bones.rightLowerArm.rotation.z=
+        THREE.MathUtils.degToRad(-4);
+    }
+
+  }else{
+
+    const parts=[
+      bones.leftUpperLeg,
+      bones.rightUpperLeg,
+      bones.leftLowerLeg,
+      bones.rightLowerLeg,
+      bones.leftUpperArm,
+      bones.rightUpperArm
+    ];
+
+    for(const b of parts){
+
+      if(b)
+        b.rotation.x*=.82;
+    }
+
+    const armDownIdle=
+      THREE.MathUtils.degToRad(70);
+
+    if(bones.leftUpperArm){
+
+      bones.leftUpperArm.rotation.x=
+        THREE.MathUtils.lerp(
+          bones.leftUpperArm.rotation.x,
+          -armDownIdle,
+          .18
+        );
+
+      bones.leftUpperArm.rotation.z=
+        THREE.MathUtils.lerp(
+          bones.leftUpperArm.rotation.z,
+          THREE.MathUtils.degToRad(8),
+          .18
+        );
+    }
+
+    if(bones.rightUpperArm){
+
+      bones.rightUpperArm.rotation.x=
+        THREE.MathUtils.lerp(
+          bones.rightUpperArm.rotation.x,
+          armDownIdle,
+          .18
+        );
+
+      bones.rightUpperArm.rotation.z=
+        THREE.MathUtils.lerp(
+          bones.rightUpperArm.rotation.z,
+          THREE.MathUtils.degToRad(-8),
+          .18
+        );
+    }
+
+    if(bones.leftLowerArm){
+
+      bones.leftLowerArm.rotation.x=
+        THREE.MathUtils.lerp(
+          bones.leftLowerArm.rotation.x,
+          THREE.MathUtils.degToRad(-8),
+          .18
+        );
+
+      bones.leftLowerArm.rotation.z=
+        THREE.MathUtils.lerp(
+          bones.leftLowerArm.rotation.z,
+          THREE.MathUtils.degToRad(4),
+          .18
+        );
+    }
+
+    if(bones.rightLowerArm){
+
+      bones.rightLowerArm.rotation.x=
+        THREE.MathUtils.lerp(
+          bones.rightLowerArm.rotation.x,
+          THREE.MathUtils.degToRad(-8),
+          .18
+        );
+
+      bones.rightLowerArm.rotation.z=
+        THREE.MathUtils.lerp(
+          bones.rightLowerArm.rotation.z,
+          THREE.MathUtils.degToRad(-4),
+          .18
+        );
+    }
+  }
+
+  player.position.x=
+    THREE.MathUtils.clamp(
+      player.position.x,
+      -140,
+      140
+    );
+
+  player.position.z=
+    THREE.MathUtils.clamp(
+      player.position.z,
+      -140,
+      140
+    );
+}
+
+/* =========================
+   TPS KAMERA
+========================= */
+
+const camTarget=
+  new THREE.Vector3();
+
+const desiredCam=
+  new THREE.Vector3();
+
+function updateCamera(){
+
+  camTarget.set(
+    player.position.x,
+    player.position.y+1.15,
+    player.position.z
+  );
+
+  const distance=5.5;
+  const height=2.3;
+
+  const horizontalX=
+    Math.sin(cameraYaw)*distance;
+
+  const horizontalZ=
+    Math.cos(cameraYaw)*distance;
+
+  desiredCam.set(
+    player.position.x+horizontalX,
+    player.position.y+
+      height+
+      Math.sin(cameraPitch)*1.5,
+    player.position.z+horizontalZ
+  );
+
+  camera.position.lerp(
+    desiredCam,
+    .12
+  );
+
+  camera.lookAt(camTarget);
+}
+
+updatePlayerStats();
+
+/* =========================
+   DÖNGÜ
+========================= */
+
+const clock=new THREE.Clock();
+
+function animate(){
+
+  requestAnimationFrame(animate);
+
+  const dt=
+    Math.min(
+      clock.getDelta(),
+      .05
+    );
+
+  if(vrm)
+    vrm.update(dt);
+
+  if(
+    modelReady &&
+    !weaponAttached
+  )
+    attachWeaponsToHand();
+
+  if(!gamePaused){
+
+    attackCooldown=
+      Math.max(
+        0,
+        attackCooldown-dt
+      );
+
+    updateCharacter(dt);
+    updateAttack(dt);
+    animateFireSword(
+      performance.now()/1000
+    );
+    updateZombies();
+    updatePlayerHealth(dt);
+    updateSpawnerSpawn(dt);
+    updateBoss(dt);
+    updateStats();
+    updateBossStats();
+    updateCamera();
+  }
+
+  renderer.render(
+    scene,
+    camera
+  );
+}
+
+animate();
+
+window.addEventListener(
+  "resize",
+  ()=>{
+    camera.aspect=
+      innerWidth/innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+      innerWidth,
+      innerHeight
+    );
+  }
+);
+
+</script>
+</body>
+</html>
